@@ -1,4 +1,5 @@
 import { clientIp, rateLimit } from "../../../lib/rate-limit";
+export const dynamic = "force-dynamic";
 
 type CommonsPage = {
   pageid?: number;
