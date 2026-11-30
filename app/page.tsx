@@ -229,6 +229,31 @@ export default function Home() {
     }
   }
 
+  async function handleGoogleSignIn() {
+    setAuthError("");
+    try {
+      const { error } = await getSupabase().auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
+      if (error) throw error;
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "تعذر تسجيل الدخول بجوجل.");
+    }
+  }
+
+  function exportChat(id: string) {
+    const current = chats.find((c) => c.id === id);
+    if (!current) return;
+    const text = "# " + current.title + "\n\n" + current.messages.map((m) => "**" + (m.role === "user" ? "أنت" : "4hab AI") + ":**\n\n" + m.content).join("\n\n---\n\n") + "\n";
+    const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = (current.title.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "chat") + ".md";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setActiveChatMenu(null);
+  }
+
   async function handlePasswordReset() {
     setAuthError("");
     if (!email.trim()) {
@@ -619,6 +644,7 @@ export default function Home() {
                 <button onClick={() => togglePin(c.id)}>{c.pinned ? "إلغاء التثبيت" : "تثبيت المحادثة"}</button>
                 <button onClick={() => renameChat(c.id)}>إعادة تسمية</button>
                 <button onClick={() => shareChat(c.id)}>مشاركة</button>
+                <button onClick={() => exportChat(c.id)}>تصدير (Markdown)</button>
                 <button onClick={() => toggleArchive(c.id)}>{c.archived ? "إلغاء الأرشفة" : "أرشفة"}</button>
                 <button className="danger" onClick={() => { setActiveChatMenu(null); delChat(c.id); }}>حذف المحادثة</button>
               </div>}
@@ -654,6 +680,7 @@ export default function Home() {
           <input className="panel-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="كلمة المرور" autoComplete={authMode === "signin" ? "current-password" : "new-password"} />
           <button className="panel-primary" onClick={handleAuth} disabled={authBusy || !authReady}>{authBusy ? "انتظر..." : authMode === "signin" ? "دخول" : "إنشاء الحساب"}</button>
           <button className="auth-switch" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthError(""); }}>{authMode === "signin" ? "ليس لديك حساب؟ أنشئ حسابًا" : "لديك حساب؟ سجّل الدخول"}</button>
+          <button className="auth-switch" onClick={handleGoogleSignIn} disabled={authBusy || !authReady}>المتابعة بحساب جوجل</button>
           {authMode === "signin" && <button className="auth-switch" onClick={handlePasswordReset} disabled={authBusy}>نسيت كلمة المرور؟</button>}
           {authError && <div className="auth-error">{authError}</div>}
         </section>
