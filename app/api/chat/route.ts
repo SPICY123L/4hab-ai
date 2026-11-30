@@ -1,3 +1,4 @@
+import { clientIp, rateLimit } from "../../../lib/rate-limit";
 type Msg = { role: string; content: string };
 type Source = { title: string; url: string };
 type RealImage = { title:string; url:string; pageUrl?:string; artist?:string; license?:string };
@@ -19,7 +20,7 @@ async function gemini(model: string, messages: Msg[]) {
         parts: [ ...(m.content ? [{ text: m.content }] : []), ...(typeof (m as any).image === "string" && (m as any).image.startsWith("data:") ? [{ inlineData: { mimeType: (m as any).image.slice(5, (m as any).image.indexOf(";")), data: (m as any).image.split(",")[1] } }] : []) ],
       })),
       tools: [{ google_search: {} }],
-      generationConfig: { maxOutputTokens: 1024 },
+      generationConfig: { maxOutputTokens: 2048 },
     }),
   });
   const d = await r.json();
@@ -99,8 +100,16 @@ function makeAnswerBlocks(answer: string, imagesByQuery: Map<string, RealImage[]
 
 export async function POST(req: Request) {
   try {
+    const limited = rateLimit("chat:" + clientIp(req), 20, 60_000);
+    if (!limited.ok) {
+      return Response.json({ error: "طلبات كثيرة. انتظر قليلًا ثم حاول مرة أخرى." }, { status: 429, headers: { "Retry-After": String(limited.retryAfter) } });
+    }
     const body = await req.json();
-    const messages: Msg[] = (body.messages || [{ role: "user", content: body.message || "" }]).slice(-12);
+    const messages: Msg[] = (body.messages || [{ role: "user", content: body.message || "" }]).slice(-12)
+      .map((m: Msg) => ({ ...m, content: typeof m.content === "string" ? m.content.slice(0, 8000) : "" }));
+    if (JSON.stringify(messages).length > 6_000_000) {
+      return Response.json({ error: "الرسالة كبيرة جدًا." }, { status: 413 });
+    }
     let answer = "";
     let sources: Source[] = [];
     let lastGeminiError = "";

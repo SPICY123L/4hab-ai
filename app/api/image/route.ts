@@ -1,5 +1,11 @@
+import { clientIp, rateLimit } from "../../../lib/rate-limit";
+
 export async function POST(req: Request) {
   try {
+    const limited = rateLimit("image:" + clientIp(req), 6, 60_000);
+    if (!limited.ok) {
+      return Response.json({ error: "طلبات صور كثيرة. انتظر قليلًا ثم حاول مرة أخرى." }, { status: 429, headers: { "Retry-After": String(limited.retryAfter) } });
+    }
     const body = await req.json();
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
 
