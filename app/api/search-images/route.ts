@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 type CommonsPage = {
   pageid?: number;
   title?: string;
