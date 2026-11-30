@@ -126,7 +126,10 @@ export async function POST(req: Request) {
     }
     if (!answer) {
       console.error("All Gemini models failed. Last error:", lastGeminiError);
-      answer = "تعذّر تشغيل Gemini حاليًا. جرّب مرة أخرى بعد تجدد الحصة المجانية. السبب التقني: " + (lastGeminiError || "لم يصل رد من الخدمة") + ". لا ترسل مفتاح API لأي شخص؛ ابعتلي نص الخطأ الظاهر هنا فقط.";
+      const isQuota = /429|RESOURCE_EXHAUSTED|quota/i.test(lastGeminiError);
+      answer = isQuota
+        ? "وصلنا للحد اليومي أو الحد في الدقيقة لخدمة Gemini (الخطة المجانية). جرّب بعد دقيقة، وإن استمر فالحد اليومي يتجدد منتصف الليل بتوقيت المحيط الهادئ."
+        : "تعذّر الاتصال بخدمة Gemini حاليًا. حاول مرة أخرى بعد قليل.";
     }
     const asksAboutGiza = /giza|pyramid|khufu|khafre|menkaure|sphinx|أهرام|اهرام|هرم|الجيزة/.test(messages[messages.length - 1]?.content || "");
     if (asksAboutGiza && !/\[\[IMAGE:/.test(answer)) {
