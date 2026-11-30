@@ -1,3 +1,5 @@
+import { clientIp, rateLimit } from "../../../lib/rate-limit";
+
 type CommonsPage = {
   pageid?: number;
   title?: string;
@@ -6,6 +8,8 @@ type CommonsPage = {
 
 export async function GET(req: Request) {
   try {
+    const limited = rateLimit("search:" + clientIp(req), 30, 60_000);
+    if (!limited.ok) return Response.json({ error: "طلبات كثيرة. حاول بعد قليل." }, { status: 429 });
     const { searchParams } = new URL(req.url);
     const query = (searchParams.get("q") || "").trim().slice(0, 120);
     if (!query) return Response.json({ error: "اكتب اسم الشخص أو الشيء الذي تبحث عن صوره." }, { status: 400 });
